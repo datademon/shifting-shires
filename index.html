@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shifting Shires</title>
+<meta name="claude:search" content="Shifting Shires is a playable board game that mixes a sliding-tile maze with tile-claiming and scoring. Players push path tiles into a 7×7 board to reshape the roads, walk their wanderer along connected paths, and plant banners to claim road networks that score when they close. Illustrated meadow tiles with keeps, shrines and coloured banners; 2–4 players, hot-seat or against computer opponents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600;800&family=Alegreya+Sans:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#16261c;--panel:#20372a;--panel2:#2a4535;--ink:#eef1e3;--mute:#b5c2a8;--gold:#f0c23a;--line:#3b5a46}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Grenze Gotisch",Georgia,serif;font-weight:800;line-height:1.05;margin:0}
+button,select{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;font-weight:700}
+button:hover:not(:disabled){border-color:var(--gold)}
+button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--gold);color:#2a1f05;border-color:var(--gold)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;max-width:1240px;margin:0 auto;padding:16px 16px 8px}
+header h1{font-size:clamp(32px,5vw,48px);color:var(--gold)}
+header p{margin:0;color:var(--mute)}
+main{max-width:1240px;margin:0 auto;padding:0 16px 24px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+@media(max-width:880px){main{grid-template-columns:minmax(0,1fr)}}
+#wrap{background:radial-gradient(circle at 50% 40%,#4b3826,#2b1f14);border-radius:18px;padding:clamp(6px,1.5vw,14px);box-shadow:0 18px 40px rgba(0,0,0,.45),inset 0 0 0 3px #5c4630}
+#board{display:block;width:100%;height:auto;max-height:calc(100vh - 120px);margin:auto;touch-action:manipulation;user-select:none}
+.tile{transition:transform .34s cubic-bezier(.3,.7,.3,1)}
+.tile.snap{transition:none}
+.hl{fill:none;stroke:none;pointer-events:none}
+.tile.reach .hl{fill:rgba(255,226,120,.28);stroke:#ffe27a;stroke-width:4}
+.tile.reach{cursor:pointer}
+.tile.net .hl{stroke:#fff;stroke-width:3;stroke-dasharray:8 6}
+.tile.reach.net .hl{stroke:#fff}
+.arr polygon{fill:#d9c08a;stroke:#2b1f14;stroke-width:2}
+.arr.on{cursor:pointer}
+.arr.on:hover polygon{fill:var(--gold)}
+.arr.off{opacity:.22}
+.arr.idle{opacity:.55}
+.pop{font:800 30px "Alegreya Sans",sans-serif;paint-order:stroke;stroke:#1b130a;stroke-width:6;animation:pop 1.8s ease-out forwards;pointer-events:none}
+@keyframes pop{0%{opacity:0;transform:translateY(10px)}15%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translateY(-40px)}}
+@media(prefers-reduced-motion:reduce){.tile{transition:none}.pop{animation:none}}
+aside{display:grid;gap:14px}
+.card{background:var(--panel);border-radius:14px;padding:14px;border:1px solid var(--line)}
+.card h3{font-size:22px;margin-bottom:8px}
+#status{font-size:18px;font-weight:700}
+#status small{display:block;font-weight:400;color:var(--mute);font-size:15px}
+.pl{display:grid;grid-template-columns:20px 1fr auto;gap:8px;align-items:center;padding:6px 8px;border-radius:10px}
+.pl.cur{background:var(--panel2);box-shadow:inset 3px 0 0 var(--gold)}
+.chip{width:18px;height:18px;border-radius:50%;border:2px solid #111}
+.pl b{font-size:22px}
+.pl span small{color:var(--mute);display:block;font-size:13px;line-height:1.2}
+.spare{display:flex;align-items:center;gap:12px}
+#spare{width:96px;height:96px;border-radius:8px;flex:none;box-shadow:0 4px 10px rgba(0,0,0,.4)}
+.spare div{display:grid;gap:8px;flex:1}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+#info{color:var(--mute);font-size:15px;min-height:46px}
+#info b{color:var(--ink)}
+#log{margin:0;padding:0;list-style:none;font-size:14px;color:var(--mute);display:grid;gap:4px;max-height:170px;overflow:auto}
+#log li{border-left:3px solid var(--c,#666);padding-left:8px}
+.ov{position:fixed;inset:0;background:rgba(8,14,10,.72);display:grid;place-items:center;padding:16px;z-index:5}
+.ov[hidden]{display:none}
+.dlg{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;width:min(440px,100%);display:grid;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.dlg h2{font-size:36px;color:var(--gold)}
+.row{display:grid;grid-template-columns:24px 1fr 150px;gap:10px;align-items:center}
+select{min-height:44px;font-size:16px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);padding:0 10px}
+.res{display:grid;gap:6px}
+.res div{display:grid;grid-template-columns:24px 1fr auto;gap:10px;align-items:center;font-size:18px}
+section.rules{background:#ede3c8;color:#2a2116}
+section.rules .in{max-width:1240px;margin:0 auto;padding:40px 16px 48px}
+section.rules h2{font-size:clamp(32px,4vw,44px);margin-bottom:6px}
+section.rules p.lead{max-width:68ch;margin:0 0 24px;font-size:17px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.step{background:#fff8e6;border-radius:14px;padding:16px;border:1px solid #d6c79e}
+.step h3{font-size:26px;color:#7a2d1d;margin-bottom:6px}
+.step p{margin:0}
+.pts{margin-top:28px;display:grid;gap:8px;max-width:720px}
+.pts div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+.bar{height:26px;background:#2f6b2c;border-radius:6px;color:#fff;font-weight:700;font-size:14px;display:flex;align-items:center;padding-left:8px;white-space:nowrap}
+footer{text-align:center;padding:16px;color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Shifting Shires</h1><p>Slide the land, walk the roads, raise your banners.</p></div>
+  <button id="newBtn">New game</button>
+</header>
+<main>
+  <div id="wrap">
+    <svg id="board" viewBox="0 0 800 800" aria-label="Game board">
+      <rect x="44" y="44" width="712" height="712" rx="10" fill="#1d140b"/>
+      <g id="gTiles"></g>
+      <g id="gArr"></g>
+      <g id="gFx"></g>
+    </svg>
+  </div>
+  <aside>
+    <div class="card">
+      <div id="status">Loading…</div>
+      <div class="acts">
+        <button id="plantBtn" class="pri" disabled>Plant banner</button>
+        <button id="endBtn" disabled>End turn</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Spare tile</h3>
+      <div class="spare">
+        <svg id="spare" viewBox="0 0 100 100"></svg>
+        <div><button id="rotL" aria-label="Rotate left">↺ Rotate left</button><button id="rotR" aria-label="Rotate right">↻ Rotate right</button></div>
+      </div>
+    </div>
+    <div class="card"><h3 id="roundH">Round 1</h3><div id="players"></div></div>
+    <div class="card"><h3>Road network</h3><div id="info">Point at a tile to inspect its road network.</div></div>
+    <div class="card"><h3>Chronicle</h3><ul id="log"></ul></div>
+  </aside>
+</main>
+
+<section class="rules"><div class="in">
+  <h2>How to play</h2>
+  <p class="lead">The shire is a 7×7 grid of road tiles. The tiles in rows and columns 2, 4 and 6 slide; the rest are fixed (dashed border). Your wanderer can only walk along connected roads, and your banners only pay out when the roads they sit on are sealed into a closed network.</p>
+  <div class="steps">
+    <div class="step"><h3>1 · Shift</h3><p>Rotate the spare tile, then push it in from any arrow. A whole row or column slides and the tile at the far end drops out to become the next spare. You can't undo the previous push.</p></div>
+    <div class="step"><h3>2 · Walk</h3><p>Move your wanderer to any tile connected to yours by road, or stay put. A wanderer pushed off the edge reappears on the tile that was just pushed in.</p></div>
+    <div class="step"><h3>3 · Claim</h3><p>Plant one of your 5 banners on the tile you stand on, if it has none. A banner pushed off the board comes back to you unscored.</p></div>
+    <div class="step"><h3>4 · Seal</h3><p>A network is sealed when every road end meets another road or runs into the outer wall. Keeps (dead-ends) are the easiest caps. The player with the most banners on it scores; ties all score.</p></div>
+  </div>
+  <div class="pts">
+    <h3 style="font-size:26px">Scoring</h3>
+    <div><div class="bar" style="width:100%">Sealed network: 2 per tile + 3 per shrine, banners return</div></div>
+    <div><div class="bar" style="width:40%;background:#7a5a2e">End of game, open network: 1 per 2 tiles + 1 per shrine</div></div>
+  </div>
+</div></section>
+<footer>An original tile-sliding, network-claiming game. Hot-seat or against computer opponents.</footer>
+
+<div class="ov" id="setup" hidden><form class="dlg" id="setupForm">
+  <h2>New game</h2>
+  <div id="seatRows"></div>
+  <div class="row"><span></span><label for="rounds">Rounds</label>
+    <select id="rounds"><option>6</option><option selected>10</option><option>14</option><option>18</option></select></div>
+  <button class="pri" type="submit">Start</button>
+</form></div>
+
+<div class="ov" id="over" hidden><div class="dlg">
+  <h2 id="overH">Game over</h2>
+  <div class="res" id="res"></div>
+  <button class="pri" id="againBtn">Play again</button>
+</div></div>
+
+<script>
+{
+const NS='http://www.w3.org/2000/svg',S=100,M=50;
+const DIRS=[[1,-1,0],[2,0,1],[4,1,0],[8,0,-1]];
+const OPP={1:4,2:8,4:1,8:2};
+const COLORS=['#d8432f','#2f6fd8','#f0c23a','#9a5ad6'];
+const NAMES=['Red','Blue','Gold','Violet'];
+const STARTS=[[0,0],[0,6],[6,6],[6,0]];
+const SLOTS=[];for(const i of[1,3,5])for(const s of'NSWE')SLOTS.push(s+i);
+const oppSlot=s=>({N:'S',S:'N',W:'E',E:'W'})[s[0]]+s[1];
+const rot=m=>((m<<1)|(m>>3))&15;
+const bitsOf=m=>[1,2,4,8].filter(b=>m&b).length;
+const $=id=>document.getElementById(id);
+const gTiles=$('gTiles'),gArr=$('gArr'),gFx=$('gFx'),board=$('board');
+let st=null,els={},hoverCell=null,busy=false;
+
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+function newGame(seats,rounds){
+  const tiles={};let id=0;
+  const mk=(mask,shrine,fixed)=>{const t={id:id++,mask,shrine:!!shrine,fixed:!!fixed,seed:Math.floor(Math.random()*1e9),banner:-1};tiles[t.id]=t;return t.id};
+  const grid=[...Array(7)].map(()=>Array(7).fill(-1));
+  const fixed={'0,0':6,'0,6':12,'6,0':3,'6,6':9,'0,2':14,'0,4':14,'6,2':11,'6,4':11,'2,0':7,'4,0':7,'2,6':13,'4,6':13,'2,2':7,'2,4':14,'4,2':11,'4,4':13};
+  for(const k in fixed){const[r,c]=k.split(',').map(Number);grid[r][c]=mk(fixed[k],k==='2,2'||k==='4,4',true)}
+  const bag=[];
+  const add=(n,m)=>{for(let i=0;i<n;i++){let x=m;for(let j=Math.floor(Math.random()*4);j>0;j--)x=rot(x);bag.push(x)}};
+  add(9,5);add(11,3);add(6,7);add(8,1);
+  shuffle(bag);
+  const ids=bag.map((m,i)=>mk(m,false,false));
+  shuffle(ids.filter(i=>bitsOf(tiles[i].mask)>1)).slice(0,6).forEach(i=>tiles[i].shrine=true);
+  let k=0;for(let r=0;r<7;r++)for(let c=0;c<7;c++)if(grid[r][c]<0)grid[r][c]=ids[k++];
+  const players=seats.map((t,i)=>({name:NAMES[i],color:COLORS[i],type:t,score:0,supply:5,r:STARTS[i][0],c:STARTS[i][1]}));
+  return{tiles,grid,spare:ids[k],players,cur:0,round:1,rounds,phase:'shift',lastSlot:null,log:[],over:false};
+}
+
+function shift(g,slot,log){
+  const s=slot[0],i=+slot[1],G=g.grid,inn=g.spare;let out;
+  if(s==='N'){out=G[6][i];for(let r=6;r>0;r--)G[r][i]=G[r-1][i];G[0][i]=inn;g.players.forEach(p=>{if(p.c===i)p.r=(p.r+1)%7})}
+  if(s==='S'){out=G[0][i];for(let r=0;r<6;r++)G[r][i]=G[r+1][i];G[6][i]=inn;g.players.forEach(p=>{if(p.c===i)p.r=(p.r+6)%7})}
+  if(s==='W'){out=G[i][6];for(let c=6;c>0;c--)G[i][c]=G[i][c-1];G[i][0]=inn;g.players.forEach(p=>{if(p.r===i)p.c=(p.c+1)%7})}
+  if(s==='E'){out=G[i][0];for(let c=0;c<6;c++)G[i][c]=G[i][c+1];G[i][6]=inn;g.players.forEach(p=>{if(p.r===i)p.c=(p.c+6)%7})}
+  g.spare=out;g.lastSlot=slot;
+  const t=g.tiles[out];let lost=-1;
+  if(t.banner>=0){lost=t.banner;g.players[lost].supply++;log&&log(`${g.players[lost].name}'s banner was pushed off the edge.`,lost);t.banner=-1}
+  return{out,lost};
+}
+
+function network(g,r0,c0){
+  const seen=new Set([r0*7+c0]),q=[[r0,c0]],cells=[];let open=0,shrines=0;const ban=[0,0,0,0];
+  while(q.length){
+    const[r,c]=q.pop();cells.push([r,c]);const t=g.tiles[g.grid[r][c]];
+    if(t.shrine)shrines++;if(t.banner>=0)ban[t.banner]++;
+    for(const[b,dr,dc]of DIRS){
+      if(!(t.mask&b))continue;const nr=r+dr,nc=c+dc;
+      if(nr<0||nr>6||nc<0||nc>6)continue;
+      if(!(g.tiles[g.grid[nr][nc]].mask&OPP[b])){open++;continue}
+      const k=nr*7+nc;if(!seen.has(k)){seen.add(k);q.push([nr,nc])}
+    }
+  }
+  return{cells,open,shrines,ban,closed:open===0,size:cells.length};
+}
+function allNets(g){const seen=new Set(),nets=[];for(let r=0;r<7;r++)for(let c=0;c<7;c++){if(seen.has(r*7+c))continue;const n=network(g,r,c);n.cells.forEach(([a,b])=>seen.add(a*7+b));nets.push(n)}return nets}
+const ptsOf=(n,done)=>done?2*n.size+3*n.shrines:Math.floor(n.size/2)+n.shrines;
+function payout(g,n,done,log){
+  const mx=Math.max(...n.ban);if(mx<=0)return null;
+  const pts=ptsOf(n,done),win=[];if(!pts)return null;
+  n.ban.forEach((v,i)=>{if(v===mx&&i<g.players.length){g.players[i].score+=pts;win.push(i)}});
+  if(done)n.cells.forEach(([r,c])=>{const t=g.tiles[g.grid[r][c]];if(t.banner>=0){g.players[t.banner].supply++;t.banner=-1}});
+  log&&log(`${win.map(i=>g.players[i].name).join(' & ')} ${done?'sealed':'held'} a ${n.size}-tile road${n.shrines?` with ${n.shrines} shrine${n.shrines>1?'s':''}`:''}: +${pts}.`,win[0]);
+  return{win,pts,cells:n.cells};
+}
+function settle(g,log){const ev=[];for(const n of allNets(g))if(n.closed&&n.ban.some(v=>v>0)){const e=payout(g,n,true,log);if(e)ev.push(e)}return ev}
+
+/* ---------- computer player ---------- */
+function aiPlan(g,pi){
+  let best=null;const late=g.round/g.rounds;
+  for(const slot of SLOTS){
+    if(g.lastSlot&&slot===oppSlot(g.lastSlot))continue;
+    const seen=new Set();let m=g.tiles[g.spare].mask;
+    for(let k=0;k<4;k++,m=rot(m)){
+      if(seen.has(m))continue;seen.add(m);
+      const h=JSON.parse(JSON.stringify(g));h.tiles[h.spare].mask=m;
+      const before=h.players.map(p=>p.score);
+      const{lost}=shift(h,slot);settle(h);
+      const gains=h.players.map((p,i)=>p.score-before[i]);
+      let v=gains[pi]-0.8*Math.max(0,...gains.filter((_,i)=>i!==pi));
+      if(lost===pi)v-=2;else if(lost>=0)v+=1.2;
+      const me=h.players[pi],net=network(h,me.r,me.c);
+      const opp=Math.max(0,...net.ban.filter((_,i)=>i!==pi)),mine=net.ban[pi];
+      const share=x=>x>opp?1:x===opp&&x>0?0.5:0;
+      for(const[r,c]of net.cells){
+        let w=0.03*net.size+Math.random()*0.4,plant=false;
+        const t=h.tiles[h.grid[r][c]];
+        if(me.supply>0&&t.banner<0){
+          let pv;
+          if(net.closed)pv=ptsOf(net,true);
+          else pv=(share(mine+1)-share(mine))*(net.size+net.shrines)*(0.35+0.6*late)-(1+(5-me.supply)*0.35)*(1-late*0.7);
+          if(!t.fixed)pv-=0.6*(1-late);
+          if(pv>0){w+=pv;plant=true}
+        }
+        if(!best||v+w>best.score)best={score:v+w,slot,mask:m,r,c,plant};
+      }
+    }
+  }
+  return best;
+}
+
+/* ---------- drawing ---------- */
+function tree(x,y,s){return`<circle cx="${x+1.5}" cy="${y+2}" r="${7*s}" fill="rgba(0,0,0,.22)"/><circle cx="${x}" cy="${y}" r="${7*s}" fill="#2e6a2b"/><circle cx="${x-2*s}" cy="${y-2.5*s}" r="${3.6*s}" fill="#4a9440"/>`}
+function art(t){
+  const R=mulberry(t.seed);let s=`<rect width="100" height="100" fill="#7fae49"/>`;
+  for(let i=0;i<10;i++){const x=5+R()*90,y=5+R()*90;if(Math.abs(x-50)<15||Math.abs(y-50)<15)continue;s+=`<path d="M${x-2} ${y+2}l2-4l2 4" stroke="#5f8f33" stroke-width="1.4" fill="none"/>`}
+  for(const[qx,qy]of[[0,62],[62,62]])if(R()<.7){const n=1+Math.floor(R()*3);for(let j=0;j<n;j++)s+=tree(qx+8+R()*22,qy+8+R()*22,.75+R()*.4)}
+  if(!t.shrine&&R()<.35)s+=tree(10+R()*18,10+R()*18,.8);
+  const ends=DIRS.filter(d=>t.mask&d[0]).map(([,dr,dc])=>[50+dc*52,50+dr*52]);
+  s+=ends.map(([x,y])=>`<line x1="50" y1="50" x2="${x}" y2="${y}" stroke="#9a7743" stroke-width="22"/>`).join('');
+  s+=`<circle cx="50" cy="50" r="11" fill="#9a7743"/>`;
+  s+=ends.map(([x,y])=>`<line x1="50" y1="50" x2="${x}" y2="${y}" stroke="#ecd59f" stroke-width="15"/>`).join('');
+  s+=`<circle cx="50" cy="50" r="7.5" fill="#ecd59f"/>`;
+  if(bitsOf(t.mask)===1){
+    s+=`<g><rect x="33" y="36" width="34" height="30" fill="#5a5448"/><rect x="34" y="34" width="32" height="30" fill="#bdb6a6" stroke="#4a4438" stroke-width="2"/>`+
+      [34,43.5,53,62].map(x=>`<rect x="${x}" y="27" width="5" height="8" fill="#bdb6a6" stroke="#4a4438" stroke-width="2"/>`).join('')+
+      `<path d="M45 64v-11a5 5 0 0 1 10 0v11z" fill="#4b321c"/><rect x="38" y="40" width="5" height="6" fill="#3a3328"/><rect x="57" y="40" width="5" height="6" fill="#3a3328"/></g>`;
+  }
+  if(t.shrine)s+=`<g transform="translate(7,8)"><ellipse cx="13" cy="27" rx="13" ry="3" fill="rgba(0,0,0,.2)"/><rect x="3" y="11" width="20" height="15" fill="#f4efe2" stroke="#5c4a36" stroke-width="1.5"/><path d="M0 13L13 1L26 13Z" fill="#b8472e" stroke="#5c4a36" stroke-width="1.5"/><path d="M10 26v-7a3 3 0 0 1 6 0v7z" fill="#5c3c22"/><circle cx="13" cy="7.5" r="2" fill="#f0c23a"/></g>`;
+  if(t.fixed)s+=`<rect x="3" y="3" width="94" height="94" rx="3" fill="none" stroke="#3f5f23" stroke-width="2.5" stroke-dasharray="7 5"/>`;
+  return s+`<rect x=".5" y=".5" width="99" height="99" fill="none" stroke="rgba(0,0,0,.35)"/>`;
+}
+const pawn=(x,y,col,cur)=>`<g transform="translate(${x},${y})">${cur?`<circle cy="4" r="17" fill="none" stroke="#fff" stroke-width="3" opacity=".9"/>`:''}<ellipse cy="15" rx="11" ry="4" fill="rgba(0,0,0,.35)"/><path d="M-9 14Q-10 0 0-1Q10 0 9 14Z" fill="${col}" stroke="#1a1a1a" stroke-width="2"/><circle cy="-7" r="6.5" fill="${col}" stroke="#1a1a1a" stroke-width="2"/></g>`;
+const banner=col=>`<g><line x1="72" y1="6" x2="72" y2="38" stroke="#3a2a18" stroke-width="3"/><path d="M73 7L94 13L73 21Z" fill="${col}" stroke="#1a1a1a" stroke-width="1.5"/><ellipse cx="72" cy="38" rx="5" ry="2" fill="rgba(0,0,0,.3)"/></g>`;
+
+const pos=(r,c)=>[M+c*S,M+r*S];
+function entry(slot){const s=slot[0],i=+slot[1];return s==='N'?pos(-1,i):s==='S'?pos(7,i):s==='W'?pos(i,-1):pos(i,7)}
+function exitPos(slot){return entry(oppSlot(slot))}
+
+function tileEl(id){
+  let e=els[id];if(e)return e;
+  e=document.createElementNS(NS,'g');e.classList.add('tile');e.dataset.id=id;
+  e.innerHTML='<g class="art"></g><rect class="hl" x="4" y="4" width="92" height="92" rx="6"/><g class="pc"></g>';
+  gTiles.appendChild(e);els[id]=e;return e;
+}
+const place=(e,x,y)=>e.style.transform=`translate(${x}px,${y}px)`;
+
+function render(anim){
+  const g=st,p=g.players[g.cur];
+  const reach=new Set();
+  if(g.phase==='move'&&p.type==='human'&&!g.over)network(g,p.r,p.c).cells.forEach(([r,c])=>reach.add(r*7+c));
+  const net=hoverCell?new Set(network(g,...hoverCell).cells.map(([r,c])=>r*7+c)):new Set();
+  const onBoard=new Set();
+  for(let r=0;r<7;r++)for(let c=0;c<7;c++){
+    const id=g.grid[r][c],t=g.tiles[id],e=tileEl(id);onBoard.add(+id);
+    if(e._m!==t.mask){e.firstChild.innerHTML=art(t);e._m=t.mask}
+    if(anim&&anim.inn===id){e.classList.add('snap');place(e,...entry(anim.slot));e.style.display='';e.getBoundingClientRect();e.classList.remove('snap')}
+    e.style.display='';place(e,...pos(r,c));
+    e.dataset.r=r;e.dataset.c=c;
+    e.classList.toggle('reach',reach.has(r*7+c));e.classList.toggle('net',net.has(r*7+c));
+    let pc=t.banner>=0?banner(g.players[t.banner].color):'';
+    const here=g.players.map((q,i)=>[q,i]).filter(([q])=>q.r===r&&q.c===c);
+    here.forEach(([q,i],j)=>{const off=here.length>1?[[-13,-4],[13,-4],[-13,16],[13,16]][j]:[0,4];pc+=pawn(50+off[0],50+off[1],q.color,i===g.cur&&!g.over)});
+    e.lastChild.innerHTML=pc;
+  }
+  for(const id in els)if(!onBoard.has(+id)){
+    const e=els[id];
+    if(anim&&anim.out===+id){place(e,...exitPos(anim.slot));setTimeout(()=>{if(st.spare===+id)e.style.display='none'},340)}
+    else e.style.display='none';
+  }
+  // arrows
+  const human=p.type==='human'&&g.phase==='shift'&&!g.over&&!busy;
+  gArr.innerHTML=SLOTS.map(sl=>{
+    const s=sl[0],i=+sl[1],forb=g.lastSlot&&sl===oppSlot(g.lastSlot);
+    let x,y,a;
+    if(s==='N'){x=M+i*S+50;y=24;a=180}else if(s==='S'){x=M+i*S+50;y=776;a=0}else if(s==='W'){x=24;y=M+i*S+50;a=90}else{x=776;y=M+i*S+50;a=-90}
+    const cls=forb?'off':human?'on':'idle';
+    return`<g class="arr ${cls}" data-slot="${sl}" transform="translate(${x},${y}) rotate(${a})"><rect x="-26" y="-22" width="52" height="44" fill="transparent"/><polygon points="-14,8 14,8 0,-12"/></g>`;
+  }).join('');
+  // spare
+  const sp=g.tiles[g.spare];$('spare').innerHTML=art(sp);
+  const canRot=human;$('rotL').disabled=$('rotR').disabled=!canRot;
+  // players
+  $('roundH').textContent=g.over?'Final scores':`Round ${Math.min(g.round,g.rounds)} of ${g.rounds}`;
+  $('players').innerHTML=g.players.map((q,i)=>`<div class="pl${i===g.cur&&!g.over?' cur':''}"><div class="chip" style="background:${q.color}"></div><span>${q.name}<small>${q.type==='ai'?'Computer':'Human'} · ${q.supply} banner${q.supply===1?'':'s'} left</small></span><b>${q.score}</b></div>`).join('');
+  // status & buttons
+  const tl=g.tiles[g.grid[p.r][p.c]];
+  const canPlant=g.phase==='act'&&p.type==='human'&&p.supply>0&&tl.banner<0&&!busy;
+  $('plantBtn').disabled=!canPlant;$('endBtn').disabled=!(g.phase==='act'&&p.type==='human'&&!busy);
+  const who=`<span style="color:${p.color}">${p.name}</span>`;
+  $('status').innerHTML=g.over?'The shire is settled.<small>Start a new game to play again.</small>':
+    p.type==='ai'?`${who} is thinking…<small>Computer turn</small>`:
+    g.phase==='shift'?`${who}: shift the land<small>Rotate the spare tile, then click an arrow to push it in. (R rotates)</small>`:
+    g.phase==='move'?`${who}: walk<small>Click any highlighted tile to move there, or your own tile to stay.</small>`:
+    `${who}: claim or rest<small>${p.supply===0?'No banners left. ':tl.banner>=0?'This tile already has a banner. ':'Plant a banner here (B), or '}end your turn (Enter).</small>`;
+  $('log').innerHTML=g.log.slice(-8).reverse().map(([m,i])=>`<li style="--c:${i>=0?COLORS[i]:'#888'}">${m}</li>`).join('');
+  info();
+}
+function info(){
+  if(!hoverCell){$('info').innerHTML='Point at a tile to inspect its road network.';return}
+  const n=network(st,...hoverCell),bs=n.ban.map((v,i)=>v&&i<st.players.length?`<span style="color:${COLORS[i]}">${NAMES[i]} ${v}</span>`:'').filter(Boolean).join(', ');
+  $('info').innerHTML=`<b>${n.size} tile${n.size>1?'s':''}</b>, ${n.shrines} shrine${n.shrines===1?'':'s'} · ${n.closed?'<b>sealed</b>':`${n.open} open end${n.open===1?'':'s'}`}<br>Banners: ${bs||'none'}<br>Worth ${ptsOf(n,true)} if sealed, ${ptsOf(n,false)} at game end.`;
+}
+function pops(evs){
+  for(const e of evs){
+    const cx=e.cells.reduce((a,[r,c])=>a+M+c*S+50,0)/e.cells.length,cy=e.cells.reduce((a,[r])=>a+M+r*S+50,0)/e.cells.length;
+    const t=document.createElementNS(NS,'text');t.setAttribute('x',cx);t.setAttribute('y',cy);t.setAttribute('text-anchor','middle');
+    t.setAttribute('class','pop');t.setAttribute('fill',COLORS[e.win[0]]);t.textContent='+'+e.pts;gFx.appendChild(t);setTimeout(()=>t.remove(),1900);
+  }
+}
+const log=(m,i=-1)=>{st.log.push([m,i]);if(st.log.length>60)st.log.shift()};
+
+/* ---------- actions ---------- */
+function doShift(slot){
+  const inn=st.spare;const{out}=shift(st,slot,log);
+  const evs=settle(st,log);st.phase='move';
+  render({slot,inn,out});setTimeout(()=>pops(evs),300);save();
+}
+function doMove(r,c){
+  const p=st.players[st.cur];
+  if(!network(st,p.r,p.c).cells.some(([a,b])=>a===r&&b===c))return;
+  p.r=r;p.c=c;st.phase='act';render();save();
+}
+function doPlant(){
+  const p=st.players[st.cur],t=st.tiles[st.grid[p.r][p.c]];
+  if(st.phase!=='act'||p.supply<=0||t.banner>=0)return;
+  t.banner=st.cur;p.supply--;log(`${p.name} raised a banner.`,st.cur);
+  const n=network(st,p.r,p.c);let evs=[];
+  if(n.closed){const e=payout(st,n,true,log);if(e)evs=[e]}
+  endTurn();pops(evs);
+}
+function endTurn(){
+  if(st.phase!=='act')return;
+  st.cur++;if(st.cur>=st.players.length){st.cur=0;st.round++}
+  st.phase='shift';
+  if(st.round>st.rounds){finish();return}
+  render();save();next();
+}
+function finish(){
+  st.over=true;log('Final count of open roads:');
+  const evs=[];for(const n of allNets(st)){const e=payout(st,n,false,log);if(e)evs.push(e)}
+  render();pops(evs);save();
+  const ranked=st.players.map((p,i)=>[p,i]).sort((a,b)=>b[0].score-a[0].score),top=ranked[0][0].score,w=ranked.filter(([p])=>p.score===top);
+  $('overH').textContent=w.length>1?'A shared victory':`${w[0][0].name} rules the shire`;
+  $('res').innerHTML=ranked.map(([p])=>`<div><div class="chip" style="background:${p.color}"></div><span>${p.name}</span><b>${p.score}</b></div>`).join('');
+  setTimeout(()=>$('over').hidden=false,1200);
+}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function next(){
+  const p=st.players[st.cur];if(p.type!=='ai'||st.over||busy)return;
+  busy=true;render();
+  const me=st,turn=`${st.round}-${st.cur}`;
+  await wait(450);
+  const plan=aiPlan(st,st.cur);
+  if(st!==me)return void(busy=false);
+  st.tiles[st.spare].mask=plan.mask;render();await wait(450);
+  if(st!==me)return void(busy=false);
+  doShift(plan.slot);await wait(650);
+  if(st!==me)return void(busy=false);
+  doMove(plan.r,plan.c);await wait(450);
+  if(st!==me)return void(busy=false);
+  busy=false;
+  const q=st.players[st.cur],t=st.tiles[st.grid[q.r][q.c]];
+  if(plan.plant&&q.supply>0&&t.banner<0)doPlant();else{log(`${q.name} rested.`,st.cur);endTurn()}
+}
+function rotate(d){
+  const p=st.players[st.cur];if(st.phase!=='shift'||p.type!=='human'||busy||st.over)return;
+  const t=st.tiles[st.spare];t.mask=d>0?rot(t.mask):rot(rot(rot(t.mask)));render();save();
+}
+
+/* ---------- events ---------- */
+gArr.addEventListener('click',e=>{
+  const a=e.target.closest('.arr.on');if(!a)return;
+  doShift(a.dataset.slot);
+});
+gTiles.addEventListener('click',e=>{
+  const t=e.target.closest('.tile');if(!t)return;
+  const p=st.players[st.cur];if(st.phase!=='move'||p.type!=='human'||busy)return;
+  doMove(+t.dataset.r,+t.dataset.c);
+});
+gTiles.addEventListener('pointerover',e=>{
+  const t=e.target.closest('.tile');if(!t)return;const cell=[+t.dataset.r,+t.dataset.c];
+  if(hoverCell&&hoverCell[0]===cell[0]&&hoverCell[1]===cell[1])return;hoverCell=cell;render();
+});
+board.addEventListener('pointerleave',()=>{hoverCell=null;render()});
+$('rotL').onclick=()=>rotate(-1);$('rotR').onclick=()=>rotate(1);
+$('plantBtn').onclick=doPlant;$('endBtn').onclick=()=>{log(`${st.players[st.cur].name} rested.`,st.cur);endTurn()};
+addEventListener('keydown',e=>{
+  if(!$('setup').hidden||!$('over').hidden||e.target.matches('select,input'))return;
+  const p=st&&st.players[st.cur];if(!p||p.type!=='human'||busy)return;
+  if(e.key==='r'||e.key==='R')rotate(e.shiftKey?-1:1);
+  if((e.key==='b'||e.key==='B')&&!$('plantBtn').disabled)doPlant();
+  if(e.key==='Enter'&&!$('endBtn').disabled){e.preventDefault();$('endBtn').click()}
+});
+
+const seatDefaults=['human','ai','none','none'];
+$('seatRows').innerHTML=NAMES.map((n,i)=>`<div class="row"><div class="chip" style="background:${COLORS[i]}"></div><label for="seat${i}">${n}</label><select id="seat${i}">${i<2?'':'<option value="none">Empty</option>'}<option value="human">Human</option><option value="ai">Computer</option></select></div>`).join('');
+seatDefaults.forEach((v,i)=>$('seat'+i).value=v);
+$('setupForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const seats=[0,1,2,3].map(i=>$('seat'+i).value).filter(v=>v!=='none');
+  start(newGame(seats,+$('rounds').value));$('setup').hidden=true;
+});
+$('newBtn').onclick=()=>{$('over').hidden=true;$('setup').hidden=false};
+$('againBtn').onclick=()=>{$('over').hidden=true;$('setup').hidden=false};
+
+function save(){}
+function start(g){
+  gTiles.innerHTML='';els={};busy=false;hoverCell=null;st=g;
+  if(!st.log.length)log('The shire awakens. Shift the land to begin.');
+  render();next();
+}
+const hot=window.claude?.hot;
+hot?.snapshot(()=>({st}));
+const boot=d=>{if(d&&d.st){st=null;start(d.st);if(st.over)setTimeout(()=>{},0)}else{start(newGame(['human','ai'],10))}};
+hot?hot.ready(boot):boot(null);
+}
+</script>
+</body>
+</html>
